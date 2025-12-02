@@ -1,0 +1,21 @@
+[Unit]
+Description=Door Knocker - Temporary UFW Access Service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/opt/door-knocker
+ExecStart=/usr/local/bin/door-knocker --config /etc/door-knocker/config.toml
+Restart=on-failure
+RestartSec=5s
+
+# Security settings
+ProtectHome=true
+PrivateTmp=true
+
+# Environment
+Environment="RUST_LOG=info"
+
+[Install]
+WantedBy=multi-user.target

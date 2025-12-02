@@ -1,0 +1,17 @@
+[server]
+bind = "0.0.0.0:8080"
+# Optional: restrict CORS origins
+# If not specified or empty list — all origins are allowed
+cors_origins = [
+    "https://example.com",
+    "https://app.example.com",
+    "http://localhost:3000"
+]
+
+[ufw]
+rule_ttl_seconds = 3600
+
+[tokens]
+# name = "token_value"
+alice = "secret-token-alice-12345"
+bob = "secret-token-bob-67890"
