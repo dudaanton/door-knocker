@@ -49,7 +49,7 @@ pub async fn add_rule(
 
     let output = tokio::task::spawn_blocking(move || {
         Command::new("ufw")
-            .args(["allow", "from", &ip_str, "comment", &comment])
+            .args(["insert", "1", "allow", "from", &ip_str, "comment", &comment])
             .output()
     })
     .await
