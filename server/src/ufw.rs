@@ -124,6 +124,72 @@ pub async fn check_ufw_available() -> bool {
     }
 }
 
+/// Removes all old UFW rules with comments starting with "door-knocker:"
+pub async fn cleanup_old_rules() -> Result<usize, String> {
+    info!("Cleaning up old door-knocker UFW rules");
+
+    let output =
+        tokio::task::spawn_blocking(|| Command::new("ufw").args(["status", "numbered"]).output())
+            .await
+            .map_err(|e| format!("Failed to spawn UFW command: {}", e))?
+            .map_err(|e| format!("Failed to execute UFW command: {}", e))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("UFW status command failed: {}", stderr));
+    }
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+
+    // Parse rule numbers with door-knocker comment
+    // Format: [ 1] Anywhere                   ALLOW IN    123.123.123.123             # door-knocker:...
+    let mut rule_numbers: Vec<u32> = Vec::new();
+
+    for line in stdout.lines() {
+        if line.contains("# door-knocker:") {
+            // Extract number from "[ 1]" or "[10]"
+            if let Some(start) = line.find('[') {
+                if let Some(end) = line.find(']') {
+                    if let Ok(num) = line[start + 1..end].trim().parse::<u32>() {
+                        rule_numbers.push(num);
+                    }
+                }
+            }
+        }
+    }
+
+    if rule_numbers.is_empty() {
+        info!("No old door-knocker rules found");
+        return Ok(0);
+    }
+
+    // Delete from the end so that numbers don't shift
+    rule_numbers.sort_by(|a, b| b.cmp(a));
+
+    let mut removed_count = 0;
+    for rule_num in &rule_numbers {
+        let num_str = rule_num.to_string();
+        let result = tokio::task::spawn_blocking(move || {
+            Command::new("ufw")
+                .args(["--force", "delete", &num_str])
+                .output()
+        })
+        .await
+        .map_err(|e| format!("Failed to spawn UFW delete command: {}", e))?
+        .map_err(|e| format!("Failed to execute UFW delete command: {}", e))?;
+
+        if result.status.success() {
+            removed_count += 1;
+        } else {
+            let stderr = String::from_utf8_lossy(&result.stderr);
+            warn!("Failed to delete rule {}: {}", rule_num, stderr);
+        }
+    }
+
+    info!("Cleaned up {} old door-knocker rules", removed_count);
+    Ok(removed_count)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

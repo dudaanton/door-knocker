@@ -43,6 +43,10 @@ pub async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
     }
     info!("UFW is available");
 
+    if let Err(e) = ufw::cleanup_old_rules().await {
+        warn!("Failed to cleanup old UFW rules: {}", e);
+    }
+
     let scheduler = RuleScheduler::new();
     scheduler.clone().start_cleanup_task();
 
